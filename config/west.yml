@@ -6,6 +6,8 @@ manifest:
       url-base: https://github.com/crazy-keyboards
     - name: ggrocer
       url-base: https://github.com/greengrocer98
+    - name: ergohaven
+      url-base: https://github.com/ergohaven
   projects:
     # ONE ZMK revision for all keyboards. v0.3 has everything used here:
     # HRM timings, studio, pointing, soft-off, physical layouts.
@@ -21,5 +23,13 @@ manifest:
     - name: zmk-vfx-indicator
       remote: ggrocer
       revision: 402d781adbd9e5b4f5318c50bb2763e3c3f28790  # main @ 2026-12
+    # Charybdis: PMW3610 trackball driver (CONFIG_PMW3610, `pixart,pmw3610`)
+    - name: zmk-pmw3610-driver
+      remote: ergohaven
+      revision: 14d39b7a6944d1014544a2382707b14724c22f49  # eh @ 2026-12
+    # Charybdis dongle screen: Ergohaven Qube / `dongle_screen` shield (LVGL UI)
+    - name: ergohaven-zmk-qube
+      remote: ergohaven
+      revision: 89b58d9b96598c39ad23e312d6da8e38737997a8  # eh @ 2026-12
   self:
     path: config

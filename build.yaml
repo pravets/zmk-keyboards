@@ -26,6 +26,24 @@ include:
     snippet: studio-rpc-usb-uart
     cmake-args: -DCONFIG_ZMK_STUDIO=y
 
+  # Charybdis 3x5 (split; dongle = central). Dongle variants:
+  #   seeeduino_xiao_ble + Ergohaven Qube display (shield `dongle_screen`)
+  #   nice_nano_v2      + plain USB dongle, no screen
+  - board: seeeduino_xiao_ble
+    shield: charybdis_dongle dongle_screen
+    snippet: studio-rpc-usb-uart
+    cmake-args: -DCONFIG_ZMK_STUDIO=y
+  - board: nice_nano_v2
+    shield: charybdis_dongle
+    snippet: studio-rpc-usb-uart
+    cmake-args: -DCONFIG_ZMK_STUDIO=y
+  - board: nice_nano_v2
+    shield: charybdis_left
+  - board: nice_nano_v2
+    shield: charybdis_right
+  - board: seeeduino_xiao_ble
+    shield: settings_reset
+
   # Flash to clear settings/BT bonds
   - board: nice_nano_v2
     shield: settings_reset
