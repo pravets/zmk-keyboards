@@ -1,0 +1,25 @@
+// Keyatura: shared 36-key keymap + LED status indicators on adj layer.
+#include <locale/keys_ru.h>
+#include <behaviors.dtsi>
+#include <dt-bindings/zmk/bt.h>
+#include <dt-bindings/zmk/keys.h>
+#include <dt-bindings/zmk/outputs.h>
+#include <behaviors/vfx_indicator.dtsi>
+#include "common/behaviors.dtsi"
+#include "common/combos.dtsi"
+#include "common/macros.dtsi"
+#include "common/keymap-36.dtsi"
+
+/ {
+    keymap {
+        // override: LED indicators instead of BT/out keys
+        adj {
+            bindings = <
+  &kp F1        &kp F2        &kp F3         &kp F4         &kp RU_CYRILLIC_IO                    &check_conn   &bt BT_SEL 0         &bt BT_SEL 1       &bt BT_SEL 2        &bt BT_CLR
+  &hml LGUI F5  &hml LALT F6  &hml LCTRL F7  &hml LSHFT F8  &bootloader                           &check_bat    &hmr RSHFT C_VOL_DN  &hmr RCTRL C_MUTE  &hmr LALT C_VOL_UP  &kp RGUI
+  &kp F9        &kp F10        &kp F11       &kp F12        &out OUT_USB                          &out OUT_BLE  &kp C_PREV           &kp C_PP           &kp C_NEXT          &studio_unlock
+                                             &trans         &trans              &trans    &trans  &trans        &trans
+            >;
+        };
+    };
+};

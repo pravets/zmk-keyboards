@@ -1,14 +1,25 @@
 manifest:
-  defaults:
-    revision: v0.3
   remotes:
     - name: zmkfirmware
       url-base: https://github.com/zmkfirmware
-    # Additional modules containing boards/shields/custom code can be listed here as well
-    # See https://docs.zephyrproject.org/3.2.0/develop/west/manifest.html#projects
+    - name: crazy-keyboards
+      url-base: https://github.com/crazy-keyboards
+    - name: ggrocer
+      url-base: https://github.com/greengrocer98
   projects:
+    # ONE ZMK revision for all keyboards. v0.3 has everything used here:
+    # HRM timings, studio, pointing, soft-off, physical layouts.
     - name: zmk
       remote: zmkfirmware
+      revision: v0.3
       import: app/west.yml
+    # Russian keycodes (<locale/keys_ru.h>)
+    - name: zmk-locales
+      remote: crazy-keyboards
+      revision: aa3c44cd9de57cfda987078426dee0bb472dfeee  # develop @ 2026-12
+    # LED battery/connection indicators (keyatura only)
+    - name: zmk-vfx-indicator
+      remote: ggrocer
+      revision: 402d781adbd9e5b4f5318c50bb2763e3c3f28790  # main @ 2026-12
   self:
     path: config

@@ -1,0 +1,54 @@
+// Shared across all 36-key (3x5+3) keyboards. Edit here -> applies everywhere.
+/ {
+    combos {
+        compatible = "zmk,combos";
+
+        kha {
+            bindings = <&kp RU_CYRILLIC_HA>;
+            key-positions = <6 7>;
+            layers = <1>;
+        };
+
+        hrdsgn {
+            bindings = <&kp RU_CYRILLIC_HARD_SIGN>;
+            key-positions = <7 8>;
+            layers = <1>;
+        };
+
+        cmben {
+            bindings = <&layer_en>;
+            key-positions = <3 4>;
+            layers = <0 1>;
+        };
+
+        cmbru {
+            bindings = <&layer_ru>;
+            key-positions = <5 6>;
+            layers = <0 1>;
+        };
+
+        cmbCtrlZ {
+            bindings = <&kp LC(Z)>;
+            key-positions = <20 21>;
+            layers = <0 1>;
+        };
+        
+        cmbCtrlX {
+            bindings = <&kp LC(X)>;
+            key-positions = <21 22>;
+            layers = <0 1>;
+        };
+        
+        cmbCtrlC {
+            bindings = <&kp LC(C)>;
+            key-positions = <22 23>;
+            layers = <0 1>;
+        };
+
+        cmbCtrlV {
+            bindings = <&kp LC(V)>;
+            key-positions = <23 24>;
+            layers = <0 1>;
+        };
+    };
+};
