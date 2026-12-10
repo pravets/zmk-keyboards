@@ -1,0 +1,21 @@
+// Ported from devpew/charybdis-3-5-dongle-prospector-studio
+// (boards/shields/charybdis/charybdis_dongle.overlay); dongle support here is Ergohaven Qube,
+// not Prospector: shield `dongle_screen` + module ergohaven-zmk-qube.
+#include "charybdis.dtsi"
+#include "split_input_common.dtsi"
+/ {
+    chosen {
+        zmk,kscan = &mock_kscan;
+    };
+
+    mock_kscan: kscan_1 {
+        compatible = "zmk,kscan-mock";
+        columns = <0>;
+        rows = <0>;
+        events = <0>;
+    };
+};
+
+&trackball_listener {
+    status = "okay";
+};

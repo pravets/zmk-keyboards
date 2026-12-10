@@ -1,12 +1,13 @@
 # zmk-keyboards
 
-Единый репозиторий прошивок ZMK для всех моих клавиатур. Все три — **36 клавиш (3×5 + 3 тамб)** на `nice_nano_v2`, с одинаковым логическим порядком клавиш, поэтому **раскладка одна на всех** и правится в одном месте.
+Единый репозиторий прошивок ZMK для всех моих клавиатур. Sweep Square, Lapka и Keyatura — **36 клавиш (3×5 + 3 тамб)** на `nice_nano_v2` с одинаковым логическим порядком клавиш, поэтому **раскладка одна на всех** и правится в одном месте. Charybdis — 35 клавиш (3×5 + 3/2 тамба) на `nice_nano_v2` + донгл на XIAO BLE со статус-экраном, у неё своя раскладка.
 
 | Клавиатура | Shield | Конструкция | Central | Studio |
 |---|---|---|---|---|
 | Sweep Square | `sweep_square_left` / `_right` | сплит, direct GPIO | левая половина | ✅ (left) |
 | Lapka | `wellum36_left` / `_right` / `_dongle` | сплит + донгл | донгл | ✅ (dongle) |
 | Keyatura | `keyatura` | unibody, матрица + PWM LED | — | ✅ |
+| Charybdis 3×5 | `charybdis_left` / `_right` / `_dongle` (+ `dongle_screen`) | сплит + донгл, трекбол PMW3610 | донгл | ✅ (dongle) |
 
 ## Как это устроено
 
@@ -22,6 +23,7 @@ config/
 ├── sweep_square.keymap   # тонкая обёртка: include common/*
 ├── wellum36.keymap       # тонкая обёртка
 ├── keyatura.keymap       # обёртка + оверрайд слоя adj (LED-индикаторы)
+├── charybdis.keymap      # своя раскладка: 35 клавиш, не `keymap-36.dtsi`
 └── *.conf                # per-family настройки
 boards/shields/           # ТОЛЬКО железо (dtsi/overlay/Kconfig), без keymap
 build.yaml                # вся матрица сборок
@@ -39,7 +41,8 @@ Push в любую ветку запускает `.github/workflows/build.yml` �
 - `sweep_square_left` (Studio), `sweep_square_right`
 - `wellum36_left`, `wellum36_right`, `wellum36_dongle` (Studio)
 - `keyatura` (Studio)
-- `settings_reset` (сброс настроек/BT-привязок)
+- `charybdis_dongle` на `seeeduino_xiao_ble` + `dongle_screen` (Qube, Studio), `charybdis_dongle` на `nice_nano_v2` (без экрана, Studio), `charybdis_left`, `charybdis_right`
+- `settings_reset` (сброс настроек/BT-привязок, обе платформы)
 
 ### Локально
 Через devcontainer (`.devcontainer/`, образ `zmkfirmware/zmk-dev-arm`) или вручную:
@@ -59,12 +62,33 @@ west build -s zmk/app -b nice_nano_v2 -d build/keyatura -- \
 - **Сплит:** при смене раскладки перепрошивается только **central** (у Sweep — левая, у Lapka — донгл). Половины — один раз.
 - **Keyatura:** одна плата.
 - Донгл Lapka и левая Sweep несут Studio (`studio-rpc-usb-uart`).
+- **Charybdis:** донгл — central, при смене раскладки прошивается только он. Порядок первой прошивки (обязательно): `settings_reset` + прошивка на правую половину → то же на левую → то же на донгл → включить обе половины.
 
 ## Зависимости (запинены в west.yml)
 
 - **ZMK** `v0.3` — единая ревизия для всех (HRM-тайминги, Studio, pointing, soft-off, physical-layouts — всё есть).
 - **zmk-locales** (crazy-keyboards) — русские keycode'ы `<locale/keys_ru.h>`.
 - **zmk-vfx-indicator** (greengrocer98) — LED-индикаторы батареи/соединения (только Keyatura).
+- **zmk-pmw3610-driver** (ergohaven, ветка `eh`) — драйвер трекбола PMW3610 (`CONFIG_PMW3610`, `pixart,pmw3610`); ветка совместима с ZMK `v0.3`.
+- **ergohaven-zmk-qube** (ergohaven, ветка `eh`) — статус-экран донгла (shield `dongle_screen`, LVGL UI).
+
+## Charybdis 3×5 + донгл (Qube вместо Prospector)
+
+Железо и раскладка портированы из [devpew/charybdis-3-5-dongle-prospector-studio](https://github.com/devpew/charybdis-3-5-dongle-prospector-studio). Донгл собран на **Ergohaven Qube** (XIAO BLE + ST7789 240×280) — у Prospector тот же дисплей и та же обвязка, поэтому вместо `prospector_adapter` (модуль `carrefinho/prospector-zmk-module`) взят shield `dongle_screen` из модуля `ergohaven/ergohaven-zmk-qube`. Пины совпадают: CS `xiao_d 9`, DC `xiao_d 7`, RESET `xiao_d 3`, backlight PWM `1.11`, SPI3 `1.13/1.15/1.10`.
+
+Что это даёт:
+
+- донгл = central, половины — периферия (батарея половин живёт в разы дольше);
+- донгл работает в BIOS и на машинах без Bluetooth;
+- статус-экран: слой, модификаторы, батареи половин, WPM, output.
+
+Отличия от остальных клавиатур репозитория:
+
+- **35 клавиш** (тамбы 3 слева / 2 справа), поэтому своя раскладка `config/charybdis.keymap` — `common/keymap-36.dtsi` не подходит по числу биндингов;
+- общие `common/behaviors.dtsi`, `common/combos.dtsi`, `common/macros.dtsi` тоже не подключаются: их позиции рассчитаны на 36-клавишную сетку. HRM/комбо Charybdis живут в её keymap-файле;
+- трекбол PMW3610 на правой половине, курсор/скролл отдаются на донгл через `zmk,input-split`; кнопки мыши включаются автоматически при движении шара (`auto_mouse_layer`, 1000 мс), прокрутка — на слое Function.
+
+Прошивка донгла: `charybdis_dongle dongle_screen` — **Qube**, `charybdis_dongle` — XIAO/nice!nano без экрана.
 
 ## Добавить новую клавиатуру (той же геометрии 3×5+3)
 
@@ -72,7 +96,7 @@ west build -s zmk/app -b nice_nano_v2 -d build/keyatura -- \
 2. Обёртка `config/<name>.keymap` (include `common/*`) + `config/<name>.conf`.
 3. Строки в `build.yaml`.
 
-Раскладка переиспользуется как есть. Для другой геометрии — свой keymap-файл, но поведения/комбо/макросы из `common/` всё равно общие.
+Раскладка переиспользуется как есть. Для другой геометрии (пример — Charybdis 3×5) — свой keymap-файл: `common/*.dtsi` рассчитаны на 36-клавишную сетку, поэтому в такой keymap переносится только идея, а не файлы.
 
 ## Важно
 

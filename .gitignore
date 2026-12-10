@@ -5,3 +5,8 @@ zmk/
 zephyr/
 tools/
 .venv/
+# west modules (cloned at workspace root by `west update`)
+zmk-locales/
+zmk-vfx-indicator/
+zmk-pmw3610-driver/
+ergohaven-zmk-qube/
