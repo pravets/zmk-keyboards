@@ -1,7 +1,11 @@
-build/
-.west/
-modules/
-zmk/
-zephyr/
-tools/
-.venv/
+# Build output, west workspace clones and tool venv. On the Hermes host these
+# are symlinks into /opt/data/.cache/git-artifacts/zmk/ (kept out of the nightly
+# backup), so entries carry no trailing slash: the pattern must match both a
+# directory and a symlink of the same name.
+build
+.west
+modules
+zmk
+zephyr
+tools
+.venv
