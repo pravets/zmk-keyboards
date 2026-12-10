@@ -3,12 +3,15 @@
 // not Prospector: shield `dongle_screen` + module ergohaven-zmk-qube.
 #include "charybdis.dtsi"
 #include "split_input_common.dtsi"
+// Label differs from ergohaven's `mock_kscan` (qube.overlay): the Qube build applies
+// both overlays, and duplicate labels break the devicetree. With `qube` in the shield
+// list its node wins via `chosen`; this one then simply stays unused.
 / {
     chosen {
-        zmk,kscan = &mock_kscan;
+        zmk,kscan = &charybdis_mock_kscan;
     };
 
-    mock_kscan: kscan_1 {
+    charybdis_mock_kscan: kscan_1 {
         compatible = "zmk,kscan-mock";
         columns = <0>;
         rows = <0>;

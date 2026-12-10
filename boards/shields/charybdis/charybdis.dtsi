@@ -28,7 +28,9 @@
 	    wakeup-source;
     };
 
-    charybdis_5col_layout: charybdis_5col_layout{
+    // `physical_layout` alias is what the Qube shield (`qube.overlay`) attaches the
+    // dongle's mock kscan to; the board-specific name stays for readability.
+    physical_layout: charybdis_5col_layout: charybdis_5col_layout{
         compatible = "zmk,physical-layout";
         display-name = "5-column";
 
