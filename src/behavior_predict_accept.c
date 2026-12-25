@@ -5,13 +5,16 @@
 #include <drivers/behavior.h>
 #include <zmk/behavior.h>
 
+#include "rp1c.h"
+
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 #if DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT)
 
 static int on_keymap_binding_pressed(struct zmk_behavior_binding *binding,
                                      struct zmk_behavior_binding_event event) {
-    LOG_DBG("predict accept pressed");
+    bool ok = rp1c_accept_and_inject();
+    LOG_DBG("predict accept: %s", ok ? "inserted" : "no offer");
     return ZMK_BEHAVIOR_OPAQUE;
 }
 

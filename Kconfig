@@ -2,6 +2,7 @@ menu "ZMK predict 1C (experimental)"
 
 config ZMK_PREDICT_1C
     bool "1C predictive completion on a dedicated combo"
+    default y
     depends on (!ZMK_SPLIT || (ZMK_SPLIT && ZMK_SPLIT_ROLE_CENTRAL))
     depends on DT_HAS_ZMK_BEHAVIOR_PREDICT_ACCEPT_ENABLED
     help
