@@ -54,5 +54,11 @@
             tapping-term-ms = <200>;
             bindings = <&kp ENTER>, <&end_enter>;
         };
+
+        rp_accept: predict_accept {
+            compatible = "zmk,behavior-predict-accept";
+            #binding-cells = <0>;
+            display-name = "Predict Accept";
+        };
     };
 };

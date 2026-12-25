@@ -7,6 +7,9 @@ build
 modules
 zmk
 zephyr
+!/zephyr/
+/zephyr/*
+!/zephyr/module.yml
 tools
 .venv
 # west modules (cloned at workspace root by `west update`)

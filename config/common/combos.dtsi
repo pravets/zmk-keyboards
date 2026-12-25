@@ -50,5 +50,13 @@
             key-positions = <23 24>;
             layers = <0 1>;
         };
+
+        cmbAccept {
+            bindings = <&rp_accept>;
+            key-positions = <25 26>;
+            layers = <0 1>;
+            timeout-ms = <40>;
+            require-prior-idle-ms = <200>;
+        };
     };
 };

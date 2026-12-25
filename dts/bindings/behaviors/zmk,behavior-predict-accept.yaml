@@ -1,0 +1,5 @@
+description: Accept the current 1C completion suggestion (no-op without one)
+
+compatible: "zmk,behavior-predict-accept"
+
+include: zero_param.yaml
