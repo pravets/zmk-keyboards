@@ -20,13 +20,15 @@ static bool ready(void) {
         return false;
     }
     struct zmk_endpoint_instance ep = zmk_endpoints_selected();
-    if (ep.transport == ZMK_TRANSPORT_NONE) {
-        return false;
-    }
-    if (ep.transport == ZMK_TRANSPORT_BLE && !zmk_ble_active_profile_is_connected()) {
-        return false;
-    }
-    if (ep.transport == ZMK_TRANSPORT_USB && !zmk_usb_is_hid_ready()) {
+    if (ep.transport == ZMK_TRANSPORT_BLE) {
+        if (!zmk_ble_active_profile_is_connected()) {
+            return false;
+        }
+    } else if (ep.transport == ZMK_TRANSPORT_USB) {
+        if (!zmk_usb_is_hid_ready()) {
+            return false;
+        }
+    } else {
         return false;
     }
     const struct zmk_hid_keyboard_report_body *body = &zmk_hid_get_keyboard_report()->body;
