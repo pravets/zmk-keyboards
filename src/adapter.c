@@ -8,7 +8,6 @@
 #include <zmk/events/keycode_state_changed.h>
 #include <zmk/events/layer_state_changed.h>
 #include <zmk/hid.h>
-#include <zmk/hid_indicators.h>
 #include <zmk/keys.h>
 #include <zmk/keymap.h>
 #include <zmk/usb.h>
@@ -68,11 +67,8 @@ static int observe(const zmk_event_t *eh) {
         reset_session();
         return ZMK_EV_EVENT_BUBBLE;
     }
-    bool upper = false;
-    if (symbol >= 3 && symbol <= 61) { /* letters */
-        bool caps = (zmk_hid_indicators_get_current_profile() & BIT(HID_USAGE_LED_CAPS_LOCK - 1)) != 0;
-        upper = shift != caps;
-    }
+    /* Letters: shift alone decides upper case. Caps Lock is not tracked. */
+    bool upper = shift && symbol >= 3 && symbol <= 61;
     k_spinlock_key_t key = k_spin_lock(&lock);
     rp_input(&session, symbol, upper, k_uptime_get_32());
     k_spin_unlock(&lock, key);
