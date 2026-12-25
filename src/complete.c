@@ -13,20 +13,23 @@
 #define MIN_CONF 0.80f
 #define DIVERGE_CONF 1.01f
 
+struct rp_cand {
+    uint8_t suffix[RP_SUFFIX_MAX];
+    uint8_t slen;
+    uint8_t tier;
+    uint32_t upper;
+    bool exact;
+};
+
 static struct {
     uint8_t prefix_len;
+    uint8_t prefix[RP_PREFIX_MAX];
     uint32_t prefix_upper;
     uint8_t os;
     uint8_t count;
     bool skip;
     bool exact_any;
-    struct {
-        uint8_t suffix[RP_SUFFIX_MAX];
-        uint8_t slen;
-        uint8_t tier;
-        uint32_t upper;
-        bool exact;
-    } c[RP_MAX_OPTIONS];
+    struct rp_cand c[RP_MAX_OPTIONS];
 } st;
 
 static inline bool is_letter(uint8_t s) { return (s >= 3 && s <= 61); }
@@ -63,13 +66,7 @@ static bool collect(const uint8_t *word, uint8_t length, uint8_t tier, uint8_t f
         return true;
     }
     unsigned slot = st.count;
-    struct {
-        uint8_t suffix[RP_SUFFIX_MAX];
-        uint8_t slen;
-        uint8_t tier;
-        uint32_t upper;
-        bool exact;
-    } *c = &st.c[slot];
+    struct rp_cand *c = &st.c[slot];
     memcpy(c->suffix, word + st.prefix_len, n);
     c->slen = (uint8_t)n;
     c->tier = tier;
@@ -130,6 +127,7 @@ unsigned rp_complete(const uint8_t *prefix, uint32_t prefix_upper, uint8_t lengt
         return 0;
     }
     st.prefix_len = length;
+    memcpy(st.prefix, prefix, length);
     st.prefix_upper = prefix_upper;
     st.os = os;
     st.count = 0;

@@ -3,6 +3,7 @@
 #include <zephyr/kernel.h>
 #include <string.h>
 
+#include <dt-bindings/zmk/modifiers.h>
 #include <zmk/ble.h>
 #include <zmk/endpoints.h>
 #include <zmk/hid.h>
