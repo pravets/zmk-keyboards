@@ -39,6 +39,14 @@ bool rp_init(void) {
     return true;
 }
 
+void rp_undo(void) {
+    if (!hist_len) {
+        return;
+    }
+    hist_len--;
+    replay();
+}
+
 void rp_next(uint8_t symbol) {
     if (!symbol) {
         rp_reset();

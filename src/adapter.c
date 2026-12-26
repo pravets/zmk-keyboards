@@ -68,6 +68,13 @@ static int observe(const zmk_event_t *eh) {
         reset_session(); /* shortcuts and macro steps break the context */
         return ZMK_EV_EVENT_BUBBLE;
     }
+    if (kc == 0x2A) { /* Backspace: delete the last symbol, keep the context */
+        k_spinlock_key_t key = k_spin_lock(&lock);
+        rp_input_erase(&session, k_uptime_get_32());
+        k_spin_unlock(&lock, key);
+        k_sem_give(&wake);
+        return ZMK_EV_EVENT_BUBBLE;
+    }
     bool shift = (mods & 0x22) != 0;
     uint8_t symbol = rp_in_map[os_layout][shift ? 1 : 0][kc];
     if (!symbol && (kc == 0x28 || kc == 0x2B || kc == 0x58)) {
@@ -138,7 +145,7 @@ static bool cancelled(void) {
 }
 
 static void consider(struct rp_job job) {
-    if (job.key == RP_SPACE) {
+    if (job.key == RP_SPACE || job.key == RP_ERASE) {
         return;
     }
     running = job;
@@ -206,7 +213,11 @@ static void infer(void *a, void *b, void *c) {
             }
             initialized = true;
         }
-        rp_next(job.key);
+        if (job.key == RP_ERASE) {
+            rp_undo();
+        } else {
+            rp_next(job.key);
+        }
         consider(job);
     }
 }

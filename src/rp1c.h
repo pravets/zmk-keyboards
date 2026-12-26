@@ -16,6 +16,7 @@ enum {
     RP_IDLE_MS = 30000,
     RP_PAUSE_MS = 350,
     RP_OFFER_MS = 5000,
+    RP_ERASE = 255, /* pending-queue marker: undo the previous typed symbol */
 };
 
 extern const uint8_t rp_model_data[];
@@ -28,6 +29,7 @@ const float *rp_scores(void);
 void rp_reset(void);
 bool rp_init(void);
 void rp_next(uint8_t symbol);
+void rp_undo(void);
 
 /* words.c: D1C1 dictionary reader */
 typedef bool (*rp_visit_fn)(const uint8_t *word, uint8_t length, uint8_t tier, uint8_t flags,
@@ -70,6 +72,7 @@ void rp_break(struct rp_session *s);
 bool rp_idle(struct rp_session *s, uint32_t now);
 bool rp_is_word(uint8_t symbol);
 bool rp_input(struct rp_session *s, uint8_t symbol, bool upper, uint32_t now);
+bool rp_input_erase(struct rp_session *s, uint32_t now);
 struct rp_job rp_take(struct rp_session *s);
 bool rp_eligible(const struct rp_session *s, struct rp_job job, uint32_t now);
 bool rp_offer(struct rp_session *s, struct rp_job job, const uint8_t *suffix, uint32_t upper,

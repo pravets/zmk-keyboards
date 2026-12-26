@@ -69,6 +69,38 @@ bool rp_input(struct rp_session *s, uint8_t symbol, bool upper, uint32_t now) {
     return expired;
 }
 
+bool rp_input_erase(struct rp_session *s, uint32_t now) {
+    bool expired = rp_idle(s, now);
+    if (s->count == RP_QUEUE) {
+        rp_discard(s); /* never let the model continue across a gap in input */
+    }
+    s->last = now;
+    s->ticket++;
+    clear_offer(s);
+    if (s->length > 0) {
+        if (s->length > RP_PREFIX_MAX) {
+            s->length = RP_PREFIX_MAX; /* drop the overflow, keep first 16 */
+        } else {
+            s->length--;
+            s->prefix_upper &= ~(1u << s->length);
+        }
+        if (s->length) {
+            s->last_symbol = s->prefix[s->length - 1];
+        } else {
+            /* cursor is back on the boundary that preceded the word */
+            s->last_symbol = s->after_dot ? RP_DOT : RP_SPACE;
+        }
+    } else if (s->last_symbol) {
+        /* deleting whitespace or the dot itself */
+        s->after_dot = false;
+        s->last_symbol = 0;
+        s->prefix_upper = 0;
+    }
+    s->pending[(s->head + s->count) % RP_QUEUE] = RP_ERASE;
+    s->count++;
+    return expired;
+}
+
 struct rp_job rp_take(struct rp_session *s) {
     struct rp_job job = {.generation = s->generation, .ticket = s->ticket, .key = 0};
     if (s->count) {
