@@ -11,7 +11,10 @@
 
 #define BONUS 0.69314718f
 #define MIN_CONF 0.80f
-#define DIVERGE_CONF 1.01f
+/* At a branch point, guess the model's letter only when its share of the
+ * candidate probability mass is at least this; otherwise offer the common
+ * prefix (always a valid prefix of every remaining candidate). */
+#define DIVERGE_CONF 0.95f
 
 struct rp_cand {
     uint8_t suffix[RP_SUFFIX_MAX];
@@ -19,6 +22,7 @@ struct rp_cand {
     uint8_t tier;
     uint32_t upper;
     bool exact;
+    bool member;
 };
 
 static struct {
@@ -29,6 +33,7 @@ static struct {
     uint8_t count;
     bool skip;
     bool exact_any;
+    bool after_dot;
     struct rp_cand c[RP_MAX_OPTIONS];
 } st;
 
@@ -44,6 +49,21 @@ static bool collect(const uint8_t *word, uint8_t length, uint8_t tier, uint8_t f
                     uint32_t mask) {
     if (st.skip) {
         return true;
+    }
+    /* Context class: after a dot the user is naming a member (method/property)
+     * of the preceding object, after a space - a top-level identifier. */
+    bool is_member = (flags & 32) != 0;
+    bool is_top = (flags & 64) != 0;
+    bool is_corpus = (flags & 128) != 0;
+    if (st.after_dot) {
+        if (is_top && !is_member) {
+            return false; /* keywords/types/global names never follow a dot */
+        }
+        if (is_member && tier < 3) {
+            tier = 3; /* prefer members over incidental corpus words */
+        }
+    } else if (is_member && !is_corpus && !is_top) {
+        return false; /* platform-only member names only make sense after a dot */
     }
     if (length < st.prefix_len || memcmp(word, st.prefix, st.prefix_len) != 0) {
         return false;
@@ -71,6 +91,7 @@ static bool collect(const uint8_t *word, uint8_t length, uint8_t tier, uint8_t f
     c->slen = (uint8_t)n;
     c->tier = tier;
     c->exact = false;
+    c->member = is_member;
 
     uint32_t chosen = mask;
     uint32_t forms[4];
@@ -116,8 +137,8 @@ static bool collect(const uint8_t *word, uint8_t length, uint8_t tier, uint8_t f
 }
 
 unsigned rp_complete(const uint8_t *prefix, uint32_t prefix_upper, uint8_t length, uint8_t os,
-                     const float *scores_in, uint8_t *out_syms, uint32_t *out_upper,
-                     bool (*cancelled)(void)) {
+                     bool after_dot, const float *scores_in, uint8_t *out_syms,
+                     uint32_t *out_upper, bool (*cancelled)(void)) {
     if (!out_syms || !out_upper || !scores_in) {
         return 0;
     }
@@ -133,6 +154,7 @@ unsigned rp_complete(const uint8_t *prefix, uint32_t prefix_upper, uint8_t lengt
     st.count = 0;
     st.skip = false;
     st.exact_any = false;
+    st.after_dot = after_dot;
     rp_dict_lookup(prefix, length, collect, cancelled);
     if (st.skip || st.count == 0) {
         return 0;
@@ -151,6 +173,20 @@ unsigned rp_complete(const uint8_t *prefix, uint32_t prefix_upper, uint8_t lengt
             active |= 1ull << i;
         }
     }
+    if (st.after_dot) {
+        /* After a dot restrict to platform member names when any exist; an
+         * own config member (Справочник.Номенклатура) stays available through
+         * the corpus fallback. */
+        uint64_t member_mask = 0;
+        for (unsigned i = 0; i < st.count; ++i) {
+            if ((active & (1ull << i)) && st.c[i].member) {
+                member_mask |= 1ull << i;
+            }
+        }
+        if (member_mask) {
+            active = member_mask;
+        }
+    }
 
     const uint8_t base = ms_length();
     const float *scores = scores_in;
@@ -167,19 +203,24 @@ unsigned rp_complete(const uint8_t *prefix, uint32_t prefix_upper, uint8_t lengt
         float highest = -1e30f;
         unsigned active_count = 0;
         bool has_end = false;
-        unsigned ends_tier = 0;
+        uint8_t ends_tier = 0;
+        uint8_t cont_tier = 0;
         for (unsigned i = 0; i < st.count; ++i) {
             if (!(active & (1ull << i))) {
                 continue;
             }
             active_count++;
-            uint8_t symbol = n < st.c[i].slen ? st.c[i].suffix[n] : RP_SPACE;
-            if (n == st.c[i].slen) {
+            if (n < st.c[i].slen) {
+                if (st.c[i].tier > cont_tier) {
+                    cont_tier = st.c[i].tier;
+                }
+            } else {
                 has_end = true;
                 if (st.c[i].tier > ends_tier) {
                     ends_tier = st.c[i].tier;
                 }
             }
+            uint8_t symbol = n < st.c[i].slen ? st.c[i].suffix[n] : RP_SPACE;
             if (weight[symbol] > st.c[i].tier) {
                 continue;
             }
@@ -190,14 +231,18 @@ unsigned rp_complete(const uint8_t *prefix, uint32_t prefix_upper, uint8_t lengt
                 highest = value;
             }
         }
-        bool end_stop = false;
-        if (has_end) {
-            /* A word ends here and longer candidates continue it: stop at the
-             * shorter word (never insert a space).  Stopping on a word boundary
-             * is always a valid prefix, so floor and confidence do not apply. */
-            best = RP_SPACE;
-            highest = scores[RP_SPACE] + BONUS * ends_tier;
-            end_stop = true;
+        if (has_end && ends_tier >= cont_tier) {
+            /* A shorter dictionary word ends here and longer candidates
+             * continue it: stop at the shorter word (never insert a space). */
+            for (unsigned i = 0; i < st.count; ++i) {
+                if ((active & (1ull << i)) && st.c[i].slen == n) {
+                    memcpy(out_syms, st.c[i].suffix, n);
+                    *out_upper = st.c[i].upper;
+                    result = n;
+                    goto done;
+                }
+            }
+            goto done;
         }
         unsigned distinct = 0;
         for (unsigned i = 0; i < RP_SYMBOL_COUNT; ++i) {
@@ -205,10 +250,19 @@ unsigned rp_complete(const uint8_t *prefix, uint32_t prefix_upper, uint8_t lengt
                 distinct++;
             }
         }
-        if (!end_stop && best != RP_SPACE && distinct > 1) {
-            /* Several candidates continue with different letters.  The common
-             * part is a valid prefix of every remaining candidate, so offer it
-             * without passing the floor/confidence gates. */
+        float total = 1.0f;
+        for (unsigned i = 0; i < RP_SYMBOL_COUNT; ++i) {
+            if (weight[i] && (int)i != best) {
+                total += expf(scores[i] + BONUS * (weight[i] - 1) - highest);
+            }
+        }
+        confidence /= total;
+        if (!(confidence >= MIN_CONF)) {
+            goto done;
+        }
+        if (distinct > 1 && confidence < DIVERGE_CONF) {
+            /* Several candidates continue with different letters and the model
+             * is not sure enough: offer only the common part typed so far. */
             if (n == 0) {
                 goto done;
             }
@@ -223,24 +277,12 @@ unsigned rp_complete(const uint8_t *prefix, uint32_t prefix_upper, uint8_t lengt
             goto done;
         }
         float floor = (active_count == 1 && length >= 5) ? -4.6f : -2.5f;
-        if (best < 0 || (!end_stop && scores[best] < (n ? -7.5f : floor))) {
-            goto done;
-        }
-        float total = 1.0f;
-        if (!end_stop) {
-            for (unsigned i = 0; i < RP_SYMBOL_COUNT; ++i) {
-                if (weight[i] && (int)i != best) {
-                    total += expf(scores[i] + BONUS * (weight[i] - 1) - highest);
-                }
-            }
-        }
-        confidence /= total;
-        if (!(confidence >= MIN_CONF)) {
+        if (best < 0 || scores[best] < (n ? -7.5f : floor)) {
             goto done;
         }
         if (best == RP_SPACE) {
             for (unsigned i = 0; i < st.count; ++i) {
-                if ((active & (1ull << i)) && st.c[i].slen == n) {
+                if ((active & (1ull << i)) && n == st.c[i].slen) {
                     memcpy(out_syms, st.c[i].suffix, n);
                     *out_upper = st.c[i].upper;
                     result = n;

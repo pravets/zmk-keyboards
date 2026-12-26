@@ -138,6 +138,7 @@ static void consider(struct rp_job job) {
     uint8_t prefix[RP_PREFIX_MAX], suffix[RP_SUFFIX_MAX];
     uint32_t prefix_upper, suffix_upper;
     uint8_t length, os;
+    bool after_dot;
     for (;;) {
         k_spinlock_key_t key = k_spin_lock(&lock);
         uint32_t now = k_uptime_get_32();
@@ -151,14 +152,15 @@ static void consider(struct rp_job job) {
             memcpy(prefix, session.prefix, sizeof prefix);
             prefix_upper = session.prefix_upper;
             os = session.os;
+            after_dot = session.after_dot;
             k_spin_unlock(&lock, key);
             break;
         }
         k_spin_unlock(&lock, key);
         k_sem_take(&wake, K_MSEC(RP_PAUSE_MS - age));
     }
-    unsigned n = rp_complete(prefix, prefix_upper, length, os, rp_scores(), suffix, &suffix_upper,
-                             cancelled);
+    unsigned n = rp_complete(prefix, prefix_upper, length, os, after_dot, rp_scores(), suffix,
+                             &suffix_upper, cancelled);
     if (n && !cancelled()) {
         k_spinlock_key_t key = k_spin_lock(&lock);
         rp_offer(&session, job, suffix, suffix_upper, n, os, k_uptime_get_32());

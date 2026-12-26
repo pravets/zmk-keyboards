@@ -38,7 +38,7 @@ void rp_dict_lookup(const uint8_t *prefix, uint8_t length, rp_visit_fn visit,
 
 /* complete.c: ranking of dictionary candidates */
 unsigned rp_complete(const uint8_t *prefix, uint32_t prefix_upper, uint8_t length, uint8_t os,
-                     const float *scores, uint8_t *out_syms, uint32_t *out_upper,
+                     bool after_dot, const float *scores, uint8_t *out_syms, uint32_t *out_upper,
                      bool (*cancelled)(void));
 
 /* session.c: input state, offer and queue (all under the adapter lock) */
@@ -56,6 +56,7 @@ struct rp_session {
     uint8_t length;
     uint8_t os;
     uint8_t last_symbol;
+    bool after_dot;
     bool offer_valid;
     uint8_t suffix[RP_SUFFIX_MAX];
     uint32_t suffix_upper;

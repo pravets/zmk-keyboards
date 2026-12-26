@@ -4,6 +4,7 @@
 
 #define RP_SYMBOL_COUNT 100
 #define RP_SPACE 2
+#define RP_DOT 72
 #define RP_PUNCT_FIRST 72
 
 /* [os_layout 0=en 1=ru][shift 0/1][usage 0..63] -> lowercase symbol id (0 = none) */

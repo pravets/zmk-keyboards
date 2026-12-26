@@ -4,6 +4,8 @@
 
 #include <string.h>
 
+#include "symbols_1c.h"
+
 static void clear_offer(struct rp_session *s) {
     s->offer_valid = false;
     s->offered = 0;
@@ -19,6 +21,7 @@ void rp_discard(struct rp_session *s) {
     memset(s->pending, 0, sizeof s->pending);
     s->count = s->head = 0;
     s->last_symbol = 0;
+    s->after_dot = false;
 }
 
 void rp_break(struct rp_session *s) { rp_discard(s); }
@@ -58,6 +61,7 @@ bool rp_input(struct rp_session *s, uint8_t symbol, bool upper, uint32_t now) {
     } else {
         s->length = 0;
         s->prefix_upper = 0;
+        s->after_dot = (symbol == RP_DOT);
     }
     s->pending[(s->head + s->count) % RP_QUEUE] = symbol;
     s->count++;
