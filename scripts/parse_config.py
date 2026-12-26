@@ -40,10 +40,11 @@ REGION_EVENT_RE = re.compile(
     r"^[ \t]*#(?:Область[ \t]+([^\r\n/]+)|КонецОбласти)\b",
     re.MULTILINE,
 )
-API_REGIONS = {"программныйинтерфейс", "служебныйпрограммныйинтерфейс"}
+API_REGIONS_ORDER = ("ПрограммныйИнтерфейс", "СлужебныйПрограммныйИнтерфейс")
+API_REGIONS = frozenset(r.casefold() for r in API_REGIONS_ORDER)
 
 
-def extract_export_methods(text: str) -> list[str]:
+def extract_export_methods(text: str, regions: frozenset[str] = API_REGIONS) -> list[str]:
     """Exported procedures/functions declared inside the public API regions
     (#Область ПрограммныйИнтерфейс / СлужебныйПрограммныйИнтерфейс)."""
     events: list[tuple[int, int, str]] = []
@@ -62,7 +63,7 @@ def extract_export_methods(text: str) -> list[str]:
             elif stack:
                 stack.pop()
             ei += 1
-        if not any(seg in API_REGIONS for seg in stack):
+        if not any(seg in regions for seg in stack):
             continue
         name = m.group(1)
         i = m.end()  # just after '('
@@ -238,7 +239,8 @@ def detect_format(src: Path) -> tuple[str, Path]:
     raise ParseError(f"no EDT (Configuration/Configuration.mdo) or Designer (Configuration.xml) under {src}")
 
 
-def parse_edt(src: Path, root: Path, rejects: collections.Counter) -> list[Rec]:
+def parse_edt(src: Path, root: Path, rejects: collections.Counter,
+              regions: frozenset[str] = API_REGIONS) -> list[Rec]:
     recs: list[Rec] = []
     for p in sorted(root.rglob("*.mdo")):
         rel = p.relative_to(root)
@@ -276,7 +278,7 @@ def parse_edt(src: Path, root: Path, rejects: collections.Counter) -> list[Rec]:
                     mtext = mp.read_text("utf8", "replace")
                 except OSError:
                     continue
-                for meth in extract_export_methods(mtext):
+                for meth in extract_export_methods(mtext, regions):
                     if not IDENT_RE.match(meth):
                         continue
                     recs.append(Rec(meth, meth.lower(), "exportMethod", owner=owner,
@@ -328,7 +330,8 @@ def _designer_object(root_el: ET.Element):
     return None, None
 
 
-def parse_designer(src: Path, root: Path, rejects: collections.Counter) -> list[Rec]:
+def parse_designer(src: Path, root: Path, rejects: collections.Counter,
+                   regions: frozenset[str] = API_REGIONS) -> list[Rec]:
     recs: list[Rec] = []
     for folder, (kind, ru_kind) in FOLDER_KIND.items():
         d = root / folder
@@ -369,7 +372,7 @@ def parse_designer(src: Path, root: Path, rejects: collections.Counter) -> list[
                         mtext = mp.read_text("utf8", "replace")
                     except OSError:
                         continue
-                    for meth in extract_export_methods(mtext):
+                    for meth in extract_export_methods(mtext, regions):
                         if not IDENT_RE.match(meth):
                             continue
                         recs.append(Rec(meth, meth.lower(), "exportMethod", owner=owner,
@@ -438,13 +441,13 @@ def count_tokens(paths: list[Path]) -> collections.Counter:
     return c
 
 
-def build(src: Path, out: Path) -> dict:
+def build(src: Path, out: Path, regions: frozenset[str] = API_REGIONS) -> dict:
     fmt, root = detect_format(src)
     rejects: collections.Counter = collections.Counter()
     if fmt == "edt":
-        recs = parse_edt(src, root, rejects)
+        recs = parse_edt(src, root, rejects, regions)
     else:
-        recs = parse_designer(src, root, rejects)
+        recs = parse_designer(src, root, rejects, regions)
 
     mdo_files = list(root.rglob("*.mdo")) if fmt == "edt" else list(root.rglob("*.xml"))
     bsl_files = list(root.rglob("*.bsl"))
@@ -567,8 +570,11 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--src", type=Path, required=True, help="EDT project (src) or Designer dump dir")
     ap.add_argument("--out", type=Path, required=True, help="output directory")
+    ap.add_argument("--regions", default=",".join(API_REGIONS_ORDER),
+                    help="comma-separated #Область names whose exported methods to collect")
     args = ap.parse_args()
-    meta = build(args.src, args.out)
+    regions = frozenset(r.strip().casefold() for r in args.regions.split(",") if r.strip())
+    meta = build(args.src, args.out, regions)
     print(json.dumps(meta, ensure_ascii=False, indent=1))
 
 
