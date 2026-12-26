@@ -342,7 +342,7 @@ def parse_designer(src: Path, root: Path, rejects: collections.Counter) -> list[
             owner = f"{ru_kind}.{obj_name}"
             recs.append(Rec(obj_name, obj_name.lower(), kind, owner_kind=kind, source=str(rel)))
             if kind == "commonModule":
-                for mp in module_bsl_paths(root, p.parent.name)[:1]:
+                for mp in module_bsl_paths(root, p.stem)[:1]:
                     try:
                         mtext = mp.read_text("utf8", "replace")
                     except OSError:
