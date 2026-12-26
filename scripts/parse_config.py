@@ -11,8 +11,10 @@ Output directory (--out):
   owners.json    owner -> members (attributes, tabular sections, forms, commands...)
   synonyms.jsonl non-identifier presentation strings (never used for completion)
   corpus.txt     synthetic identifier lines for model training
-  modules.txt    concatenated module texts (only with --with-modules)
   stats.json     kind counts and rejects
+
+Module texts are not exported; for common modules only exported procedure/function
+names are collected (kind "exportMethod").
 """
 from __future__ import annotations
 
@@ -29,6 +31,45 @@ ROOT = Path(__file__).resolve().parents[1]
 
 IDENT_RE = re.compile(r"[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*\Z")
 TOKEN_RE = re.compile(r"[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*")
+EXPORT_HEAD_RE = re.compile(
+    r"^[ \t]*(?:Асинх[ \t]+)?(?:Процедура|Функция)[ \t]+"
+    r"([A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*)[ \t]*\(",
+    re.MULTILINE,
+)
+
+
+def extract_export_methods(text: str) -> list[str]:
+    """Names of exported procedures/functions declared in a BSL module."""
+    out: list[str] = []
+    for m in EXPORT_HEAD_RE.finditer(text):
+        name = m.group(1)
+        i = m.end()  # just after '('
+        depth = 1
+        while i < len(text) and depth:
+            ch = text[i]
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+            i += 1
+        if depth:
+            continue
+        tail = text[i:i + 80]
+        tm = re.match(r"\s*Экспорт\b", tail)
+        if tm:
+            out.append(name)
+    return out
+
+
+def module_bsl_paths(root: Path, module_name: str) -> list[Path]:
+    """Find Module.bsl files of a common module in EDT or Designer layout."""
+    base = root / "CommonModules" / module_name
+    if not base.is_dir():
+        return []
+    prefer = [p for p in base.rglob("Module.bsl") if p.is_file()]
+    # EDT: CommonModules/<name>/Module.bsl; Designer: CommonModules/<name>/Ext/Module.bsl
+    prefer.sort(key=lambda p: (len(p.relative_to(base).parts), str(p)))
+    return prefer
 
 # folder name -> (kind, russian kind, is_object)
 FOLDER_KIND = {
@@ -207,6 +248,17 @@ def parse_edt(src: Path, root: Path, rejects: collections.Counter) -> list[Rec]:
         owner = f"{ru_kind}.{obj_name}"
         recs.append(Rec(obj_name, obj_name.lower(), kind, owner_kind=kind,
                         synonym=synonym_of(root_el), source=str(rel)))
+        if kind == "commonModule":
+            for mp in module_bsl_paths(root, p.parent.name)[:1]:
+                try:
+                    mtext = mp.read_text("utf8", "replace")
+                except OSError:
+                    continue
+                for meth in extract_export_methods(mtext):
+                    if not IDENT_RE.match(meth):
+                        continue
+                    recs.append(Rec(meth, meth.lower(), "exportMethod", owner=owner,
+                                    owner_kind=kind, source=str(mp.relative_to(root))))
         for ch in root_el:
             mtag = local(ch.tag)
             if mtag == "predefined":
@@ -289,6 +341,17 @@ def parse_designer(src: Path, root: Path, rejects: collections.Counter) -> list[
                 continue
             owner = f"{ru_kind}.{obj_name}"
             recs.append(Rec(obj_name, obj_name.lower(), kind, owner_kind=kind, source=str(rel)))
+            if kind == "commonModule":
+                for mp in module_bsl_paths(root, p.parent.name)[:1]:
+                    try:
+                        mtext = mp.read_text("utf8", "replace")
+                    except OSError:
+                        continue
+                    for meth in extract_export_methods(mtext):
+                        if not IDENT_RE.match(meth):
+                            continue
+                        recs.append(Rec(meth, meth.lower(), "exportMethod", owner=owner,
+                                        owner_kind=kind, source=str(mp.relative_to(root))))
             # child objects live in ChildObjects / nested containers
             for ch in obj_el.iter():
                 tag = local(ch.tag)
@@ -353,7 +416,7 @@ def count_tokens(paths: list[Path]) -> collections.Counter:
     return c
 
 
-def build(src: Path, out: Path, with_modules: bool = False, limit_modules: int | None = None) -> dict:
+def build(src: Path, out: Path) -> dict:
     fmt, root = detect_format(src)
     rejects: collections.Counter = collections.Counter()
     if fmt == "edt":
@@ -400,6 +463,10 @@ def build(src: Path, out: Path, with_modules: bool = False, limit_modules: int |
                 o.folders.setdefault(folder, [])
                 if r.name not in o.folders[folder]:
                     o.folders[folder].append(r.name)
+        elif r.kind == "exportMethod":
+            o.folders.setdefault("methods", [])
+            if r.name not in o.folders["methods"]:
+                o.folders["methods"].append(r.name)
         else:
             o.folders.setdefault(f"{r.kind}s", [])
             if r.name not in o.folders[f"{r.kind}s"]:
@@ -451,18 +518,11 @@ def build(src: Path, out: Path, with_modules: bool = False, limit_modules: int |
             corpus.append(f"{k}.{form}")
         for cmd in o.get("commands", []):
             corpus.append(f"{k}.{cmd}")
+        for meth in o.get("methods", []):
+            corpus.append(f"{name}.{meth}")
+            corpus.append(f"{k}.{meth}")
     # objects without owners? (common modules etc have owners; safe)
     (out / "corpus.txt").write_text("\n".join(dict.fromkeys(corpus)) + ("\n" if corpus else ""))
-    if with_modules and bsl_files:
-        mod_out = out / "modules.txt"
-        with mod_out.open("w", encoding="utf-8") as fh:
-            n = 0
-            for p in sorted(bsl_files):
-                if limit_modules is not None and n >= limit_modules:
-                    break
-                fh.write(p.read_text("utf8", "replace"))
-                fh.write("\n")
-                n += 1
 
     meta = {
         "format": fmt,
@@ -485,10 +545,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--src", type=Path, required=True, help="EDT project (src) or Designer dump dir")
     ap.add_argument("--out", type=Path, required=True, help="output directory")
-    ap.add_argument("--with-modules", action="store_true", help="also dump module texts to modules.txt")
-    ap.add_argument("--limit-modules", type=int, default=None, help="max .bsl files in modules.txt")
     args = ap.parse_args()
-    meta = build(args.src, args.out, with_modules=args.with_modules, limit_modules=args.limit_modules)
+    meta = build(args.src, args.out)
     print(json.dumps(meta, ensure_ascii=False, indent=1))
 
 
