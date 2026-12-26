@@ -57,6 +57,13 @@ static int observe(const zmk_event_t *eh) {
         return ZMK_EV_EVENT_BUBBLE;
     }
     uint8_t mods = zmk_hid_get_explicit_mods() | k->implicit_modifiers | k->explicit_modifiers;
+    /* The layer macros switch the OS layout with Ctrl+Shift+1/2.  Those key
+     * events are not typing: ignore them so a word stays intact when the user
+     * flips EN/RU in the middle of an identifier (CRMЛокализация). */
+    if ((kc == 0x1E || kc == 0x1F) && (mods & 0x01) && (mods & 0x22) &&
+        !(mods & ~0x23)) {
+        return ZMK_EV_EVENT_BUBBLE;
+    }
     if ((mods & ~0x22) || kc >= 64) {
         reset_session(); /* shortcuts and macro steps break the context */
         return ZMK_EV_EVENT_BUBBLE;
