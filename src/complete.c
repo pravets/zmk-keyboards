@@ -56,14 +56,14 @@ static bool collect(const uint8_t *word, uint8_t length, uint8_t tier, uint8_t f
     bool is_top = (flags & 64) != 0;
     bool is_corpus = (flags & 128) != 0;
     if (st.after_dot) {
-        if (is_top && !is_member) {
-            return false; /* keywords/types/global names never follow a dot */
+        if (!is_member) {
+            return false; /* after a dot only platform member names */
         }
-        if (is_member && tier < 3) {
-            tier = 3; /* prefer members over incidental corpus words */
+        if (tier < 3) {
+            tier = 3;
         }
-    } else if (is_member && !is_corpus && !is_top) {
-        return false; /* platform-only member names only make sense after a dot */
+    } else if (!is_top) {
+        return false; /* after a space only top-level names */
     }
     if (length < st.prefix_len || memcmp(word, st.prefix, st.prefix_len) != 0) {
         return false;
@@ -171,20 +171,6 @@ unsigned rp_complete(const uint8_t *prefix, uint32_t prefix_upper, uint8_t lengt
     } else {
         for (unsigned i = 0; i < st.count; ++i) {
             active |= 1ull << i;
-        }
-    }
-    if (st.after_dot) {
-        /* After a dot restrict to platform member names when any exist; an
-         * own config member (Справочник.Номенклатура) stays available through
-         * the corpus fallback. */
-        uint64_t member_mask = 0;
-        for (unsigned i = 0; i < st.count; ++i) {
-            if ((active & (1ull << i)) && st.c[i].member) {
-                member_mask |= 1ull << i;
-            }
-        }
-        if (member_mask) {
-            active = member_mask;
         }
     }
 
