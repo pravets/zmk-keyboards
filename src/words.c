@@ -4,7 +4,7 @@
 
 #include <string.h>
 
-enum { BLOCK = 32, MAX_WORD = 32, HEADER = 8 };
+enum { BLOCK = 32, MAX_WORD = 36, HEADER = 8 };
 
 static unsigned blocks_count;
 static unsigned word_count;
@@ -55,7 +55,7 @@ static unsigned decode(unsigned pos, uint8_t *word, uint8_t prev, uint8_t *lengt
     *flags = rp_dict_data[pos + 2];
     *tier = *flags & 3;
     unsigned mb = mask_bytes(length_v);
-    if (shared > prev || length_v > shared + 32 || length_v < 1 || pos + 3 + mb > rp_dict_size) {
+    if (shared > prev || length_v > MAX_WORD || length_v < 1 || pos + 3 + mb > rp_dict_size) {
         return 0;
     }
     uint32_t m = 0;
