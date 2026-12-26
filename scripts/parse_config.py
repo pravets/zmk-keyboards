@@ -36,12 +36,34 @@ EXPORT_HEAD_RE = re.compile(
     r"([A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]*)[ \t]*\(",
     re.MULTILINE,
 )
+REGION_EVENT_RE = re.compile(
+    r"^[ \t]*#(?:Область[ \t]+([^\r\n/]+)|КонецОбласти)\b",
+    re.MULTILINE,
+)
+API_REGIONS = {"программныйинтерфейс", "служебныйпрограммныйинтерфейс"}
 
 
 def extract_export_methods(text: str) -> list[str]:
-    """Names of exported procedures/functions declared in a BSL module."""
+    """Exported procedures/functions declared inside the public API regions
+    (#Область ПрограммныйИнтерфейс / СлужебныйПрограммныйИнтерфейс)."""
+    events: list[tuple[int, int, str]] = []
+    for m in REGION_EVENT_RE.finditer(text):
+        name = (m.group(1) or "").strip().casefold()
+        events.append((m.start(), 0 if m.group(1) is not None else 1, name))
+
     out: list[str] = []
+    stack: list[str] = []
+    ei = 0
     for m in EXPORT_HEAD_RE.finditer(text):
+        while ei < len(events) and events[ei][0] < m.start():
+            _, kind, name = events[ei]
+            if kind == 0:
+                stack.append(name)
+            elif stack:
+                stack.pop()
+            ei += 1
+        if not any(seg in API_REGIONS for seg in stack):
+            continue
         name = m.group(1)
         i = m.end()  # just after '('
         depth = 1
