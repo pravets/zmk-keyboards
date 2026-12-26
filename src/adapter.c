@@ -145,7 +145,7 @@ static bool cancelled(void) {
 }
 
 static void consider(struct rp_job job) {
-    if (job.key == RP_SPACE || job.key == RP_ERASE) {
+    if (job.key == RP_SPACE) {
         return;
     }
     running = job;
