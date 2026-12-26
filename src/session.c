@@ -18,6 +18,7 @@ void rp_discard(struct rp_session *s) {
     s->length = 0;
     memset(s->pending, 0, sizeof s->pending);
     s->count = s->head = 0;
+    s->last_symbol = 0;
 }
 
 void rp_break(struct rp_session *s) { rp_discard(s); }
@@ -32,6 +33,10 @@ bool rp_idle(struct rp_session *s, uint32_t now) {
 
 bool rp_input(struct rp_session *s, uint8_t symbol, bool upper, uint32_t now) {
     bool expired = rp_idle(s, now);
+    if (symbol == RP_SPACE && s->last_symbol == RP_SPACE) {
+        s->last = now; /* whitespace runs collapse to one SPACE, like in training */
+        return expired;
+    }
     if (s->count == RP_QUEUE) {
         rp_discard(s); /* never let the model continue across a gap in input */
     }
@@ -56,6 +61,7 @@ bool rp_input(struct rp_session *s, uint8_t symbol, bool upper, uint32_t now) {
     }
     s->pending[(s->head + s->count) % RP_QUEUE] = symbol;
     s->count++;
+    s->last_symbol = symbol;
     return expired;
 }
 

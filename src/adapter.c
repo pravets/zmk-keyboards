@@ -63,6 +63,11 @@ static int observe(const zmk_event_t *eh) {
     }
     bool shift = (mods & 0x22) != 0;
     uint8_t symbol = rp_in_map[os_layout][shift ? 1 : 0][kc];
+    if (!symbol && (kc == 0x28 || kc == 0x2B || kc == 0x58)) {
+        /* Enter / Tab / keypad Enter are just whitespace for the model, so its
+         * context survives line breaks instead of restarting at BOS. */
+        symbol = RP_SPACE;
+    }
     if (!symbol) {
         reset_session();
         return ZMK_EV_EVENT_BUBBLE;

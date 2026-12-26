@@ -11,7 +11,7 @@ enum {
     RP_PREFIX_MIN = 3,
     RP_PREFIX_MAX = 16,
     RP_SUFFIX_MAX = 20,
-    RP_MAX_OPTIONS = 40,
+    RP_MAX_OPTIONS = 64,
     RP_QUEUE = 32,
     RP_IDLE_MS = 30000,
     RP_PAUSE_MS = 350,
@@ -55,6 +55,7 @@ struct rp_session {
     uint32_t prefix_upper;
     uint8_t length;
     uint8_t os;
+    uint8_t last_symbol;
     bool offer_valid;
     uint8_t suffix[RP_SUFFIX_MAX];
     uint32_t suffix_upper;

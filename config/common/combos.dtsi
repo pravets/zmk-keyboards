@@ -55,7 +55,7 @@
             bindings = <&rp_accept>;
             key-positions = <25 26>;
             layers = <0 1>;
-            timeout-ms = <40>;
+            timeout-ms = <60>;
             require-prior-idle-ms = <200>;
         };
     };

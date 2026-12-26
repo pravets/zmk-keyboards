@@ -190,11 +190,14 @@ unsigned rp_complete(const uint8_t *prefix, uint32_t prefix_upper, uint8_t lengt
                 highest = value;
             }
         }
+        bool end_stop = false;
         if (has_end) {
             /* A word ends here and longer candidates continue it: stop at the
-             * shorter word (never insert a space). */
+             * shorter word (never insert a space).  Stopping on a word boundary
+             * is always a valid prefix, so floor and confidence do not apply. */
             best = RP_SPACE;
             highest = scores[RP_SPACE] + BONUS * ends_tier;
+            end_stop = true;
         }
         unsigned distinct = 0;
         for (unsigned i = 0; i < RP_SYMBOL_COUNT; ++i) {
@@ -202,23 +205,10 @@ unsigned rp_complete(const uint8_t *prefix, uint32_t prefix_upper, uint8_t lengt
                 distinct++;
             }
         }
-        float floor = (active_count == 1 && length >= 5) ? -4.6f : -2.5f;
-        if (best < 0 || scores[best] < (n ? -7.5f : floor)) {
-            goto done;
-        }
-        float total = 1.0f;
-        for (unsigned i = 0; i < RP_SYMBOL_COUNT; ++i) {
-            if (weight[i] && (int)i != best) {
-                total += expf(scores[i] + BONUS * (weight[i] - 1) - highest);
-            }
-        }
-        confidence /= total;
-        if (!(confidence >= MIN_CONF)) {
-            goto done;
-        }
-        if (best != RP_SPACE && distinct > 1 && confidence < DIVERGE_CONF) {
-            /* Several candidates continue with different letters: do not guess,
-             * offer only the common part typed so far. */
+        if (!end_stop && best != RP_SPACE && distinct > 1) {
+            /* Several candidates continue with different letters.  The common
+             * part is a valid prefix of every remaining candidate, so offer it
+             * without passing the floor/confidence gates. */
             if (n == 0) {
                 goto done;
             }
@@ -230,6 +220,22 @@ unsigned rp_complete(const uint8_t *prefix, uint32_t prefix_upper, uint8_t lengt
                     goto done;
                 }
             }
+            goto done;
+        }
+        float floor = (active_count == 1 && length >= 5) ? -4.6f : -2.5f;
+        if (best < 0 || (!end_stop && scores[best] < (n ? -7.5f : floor))) {
+            goto done;
+        }
+        float total = 1.0f;
+        if (!end_stop) {
+            for (unsigned i = 0; i < RP_SYMBOL_COUNT; ++i) {
+                if (weight[i] && (int)i != best) {
+                    total += expf(scores[i] + BONUS * (weight[i] - 1) - highest);
+                }
+            }
+        }
+        confidence /= total;
+        if (!(confidence >= MIN_CONF)) {
             goto done;
         }
         if (best == RP_SPACE) {
