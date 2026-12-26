@@ -115,8 +115,10 @@ void rp_injected(const uint8_t *symbols, uint32_t upper, uint8_t n) {
     k_spinlock_key_t key = k_spin_lock(&lock);
     session.offer_valid = false;
     session.offered = 0;
-    session.length = 0; /* the next offer waits for a new word */
-    session.prefix_upper = 0;
+    /* The accepted suffix becomes part of the word being typed: keep the
+     * completed word as the current prefix so a following letter cannot start
+     * a fresh lookup and glue an unrelated suffix onto it. */
+    rp_append_word(&session, symbols, upper, n);
     if (n) {
         session.last = k_uptime_get_32();
     }

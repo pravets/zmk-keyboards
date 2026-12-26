@@ -73,6 +73,7 @@ bool rp_idle(struct rp_session *s, uint32_t now);
 bool rp_is_word(uint8_t symbol);
 bool rp_input(struct rp_session *s, uint8_t symbol, bool upper, uint32_t now);
 bool rp_input_erase(struct rp_session *s, uint32_t now);
+void rp_append_word(struct rp_session *s, const uint8_t *symbols, uint32_t upper, uint8_t n);
 struct rp_job rp_take(struct rp_session *s);
 bool rp_eligible(const struct rp_session *s, struct rp_job job, uint32_t now);
 bool rp_offer(struct rp_session *s, struct rp_job job, const uint8_t *suffix, uint32_t upper,

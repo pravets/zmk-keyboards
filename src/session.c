@@ -101,6 +101,27 @@ bool rp_input_erase(struct rp_session *s, uint32_t now) {
     return expired;
 }
 
+void rp_append_word(struct rp_session *s, const uint8_t *symbols, uint32_t upper, uint8_t n) {
+    if (s->length > RP_PREFIX_MAX) {
+        return; /* already overlong: stay overlong until a boundary */
+    }
+    for (unsigned i = 0; i < n; ++i) {
+        if (s->length < RP_PREFIX_MAX) {
+            uint8_t pos = s->length;
+            s->prefix[pos] = symbols[i];
+            if (upper & (1u << i)) {
+                s->prefix_upper |= 1u << pos;
+            } else {
+                s->prefix_upper &= ~(1u << pos);
+            }
+            s->length++;
+        } else {
+            s->length = RP_PREFIX_MAX + 1;
+            return;
+        }
+    }
+}
+
 struct rp_job rp_take(struct rp_session *s) {
     struct rp_job job = {.generation = s->generation, .ticket = s->ticket, .key = 0};
     if (s->count) {
